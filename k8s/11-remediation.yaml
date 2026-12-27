@@ -1,0 +1,126 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aiops-remediation
+  namespace: aiops
+spec:
+  replicas: 1
+
+  strategy:
+    type: Recreate
+
+  selector:
+    matchLabels:
+      app: aiops-remediation
+
+  template:
+    metadata:
+      labels:
+        app: aiops-remediation
+
+    spec:
+      serviceAccountName: aiops-remediation
+      automountServiceAccountToken: true
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: aiops-dashboard
+              topologyKey: kubernetes.io/hostname
+
+      containers:
+        - name: remediation
+          image: logistics-aiops:1.0.0
+          imagePullPolicy: IfNotPresent
+
+          command:
+            - streamlit
+            - run
+            - aiops/dashboard/pages/4_AI_Remediation.py
+            - --server.address=0.0.0.0
+            - --server.port=8502
+            - --server.headless=true
+
+          ports:
+            - name: http
+              containerPort: 8502
+
+          envFrom:
+            - configMapRef:
+                name: aiops-config
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+
+          startupProbe:
+            httpGet:
+              path: /_stcore/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: http
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: http
+            periodSeconds: 30
+
+          volumeMounts:
+            - name: data
+              mountPath: /app/aiops/data
+
+            - name: kubeconfig
+              mountPath: /etc/aiops
+              readOnly: true
+
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: aiops-data
+
+        - name: kubeconfig
+          configMap:
+            name: aiops-kubeconfig
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aiops-remediation
+  namespace: aiops
+spec:
+  type: ClusterIP
+  selector:
+    app: aiops-remediation
+
+  ports:
+    - name: http
+      port: 8502
+      targetPort: http

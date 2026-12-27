@@ -1,0 +1,75 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: aiops-metrics
+  namespace: aiops
+  labels:
+    app: aiops-metrics
+spec:
+  selector:
+    app: aiops-webhook
+  ports:
+    - name: metrics
+      port: 9105
+      targetPort: 9105
+---
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: aiops-platform
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  namespaceSelector:
+    matchNames: [aiops]
+  selector:
+    matchLabels:
+      app: aiops-metrics
+  endpoints:
+    - port: metrics
+      path: /metrics
+      interval: 30s
+      scrapeTimeout: 10s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: aiops-platform-monitoring
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: aiops-platform-health
+      rules:
+        - alert: AIOpsMetricsUnavailable
+          expr: absent(up{namespace="aiops",service="aiops-metrics"} == 1)
+          for: 5m
+          labels: {severity: warning, aiops: disabled}
+          annotations: {summary: "AIOps metrics unavailable"}
+        - alert: AIOpsInvestigationQueueHigh
+          expr: aiops_investigation_queue_depth > 5
+          for: 5m
+          labels: {severity: warning, aiops: disabled}
+          annotations: {summary: "AIOps investigation queue exceeds five jobs"}
+        - alert: AIOpsWorkerFailures
+          expr: increase(aiops_worker_investigations_total{status="failed"}[15m]) > 0
+          for: 1m
+          labels: {severity: warning, aiops: disabled}
+          annotations: {summary: "AIOps worker reported a failed investigation"}
+        - alert: AIOpsWebhookAuthFailures
+          expr: increase(aiops_webhook_requests_total{status="401"}[5m]) > 5
+          for: 1m
+          labels: {severity: warning, aiops: disabled}
+          annotations: {summary: "Repeated webhook authentication failures"}
+        - alert: AIOpsMetricsStorageUnavailable
+          expr: aiops_metrics_storage_up == 0
+          for: 2m
+          labels: {severity: warning, aiops: disabled}
+          annotations: {summary: "AIOps metrics database unreadable"}
+        - alert: AIOpsDeploymentUnavailable
+          expr: kube_deployment_spec_replicas{namespace="aiops"} > kube_deployment_status_replicas_available{namespace="aiops"}
+          for: 5m
+          labels: {severity: warning, aiops: disabled}
+          annotations: {summary: "AIOps deployment has unavailable replicas"}

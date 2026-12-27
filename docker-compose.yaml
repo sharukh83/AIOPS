@@ -1,0 +1,95 @@
+services:
+
+  dashboard:
+    image: logistics-aiops:1.0.0
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        KUBECTL_VERSION: ${KUBECTL_VERSION:?Set KUBECTL_VERSION}
+
+    container_name: aiops-dashboard
+
+    user: "${AIOPS_UID:-1000}:${AIOPS_GID:-1000}"
+
+    restart: unless-stopped
+
+    env_file:
+      - docker/runtime.env
+
+    ports:
+      - "127.0.0.1:8501:8501"
+
+    volumes:
+      - ./data:/app/aiops/data
+      - ./reports:/app/aiops/reports
+      - ./config:/app/aiops/config:ro
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    mem_limit: 2g
+
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://localhost:8501/_stcore/health
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+
+  webhook:
+    image: logistics-aiops:1.0.0
+
+    container_name: aiops-webhook
+
+    profiles:
+      - webhook
+
+    user: "${AIOPS_UID:-1000}:${AIOPS_GID:-1000}"
+
+    restart: unless-stopped
+
+    env_file:
+      - docker/runtime.env
+      - docker/webhook.env
+
+    command:
+      - python
+      - -u
+      - aiops/webhook/receiver.py
+
+    ports:
+      - "127.0.0.1:8089:8089"
+
+    volumes:
+      - ./data:/app/aiops/data
+      - ./reports:/app/aiops/reports
+      - ./config:/app/aiops/config:ro
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    mem_limit: 1g
+
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://localhost:8089/health
+      interval: 30s
+      timeout: 5s
+      retries: 3
+

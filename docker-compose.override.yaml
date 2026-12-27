@@ -1,0 +1,16 @@
+services:
+  dashboard:
+    environment:
+      KUBECONFIG: /app/aiops/docker/kubeconfig
+
+    volumes:
+      - ./docker/kubeconfig:/app/aiops/docker/kubeconfig:ro
+
+    networks:
+      - default
+      - kind
+
+networks:
+  kind:
+    external: true
+    name: kind

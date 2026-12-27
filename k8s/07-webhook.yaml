@@ -1,0 +1,132 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aiops-webhook
+  namespace: aiops
+spec:
+  replicas: 1
+
+  strategy:
+    type: Recreate
+
+  selector:
+    matchLabels:
+      app: aiops-webhook
+
+  template:
+    metadata:
+      labels:
+        app: aiops-webhook
+
+    spec:
+      automountServiceAccountToken: false
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+
+      affinity:
+        podAffinity:
+          requiredDuringSchedulingIgnoredDuringExecution:
+            - labelSelector:
+                matchLabels:
+                  app: aiops-dashboard
+              topologyKey: kubernetes.io/hostname
+
+      containers:
+        - name: webhook
+          image: logistics-aiops:1.0.0
+          imagePullPolicy: IfNotPresent
+
+          command:
+            - python
+            - -u
+            - aiops/webhook/receiver.py
+
+          ports:
+            - name: http
+              containerPort: 8089
+
+          envFrom:
+            - configMapRef:
+                name: aiops-config
+
+          env:
+            - name: AIOPS_BIND
+              value: "0.0.0.0"
+
+            - name: AIOPS_WEBHOOK_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: aiops-webhook-auth
+                  key: token
+
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: "1"
+              memory: 1Gi
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+
+          startupProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /health
+              port: http
+            periodSeconds: 30
+
+          volumeMounts:
+            - name: reports
+              mountPath: /app/aiops/reports
+
+            - name: mcp-config
+              mountPath: /app/aiops/config
+              readOnly: true
+
+      volumes:
+        - name: reports
+          persistentVolumeClaim:
+            claimName: aiops-reports
+
+        - name: mcp-config
+          configMap:
+            name: aiops-mcp-config
+
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aiops-webhook
+  namespace: aiops
+spec:
+  type: ClusterIP
+  selector:
+    app: aiops-webhook
+
+  ports:
+    - name: http
+      port: 8089
+      targetPort: http

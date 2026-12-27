@@ -1,0 +1,22 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: aiops-k8s-test-alert
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: aiops-k8s-test
+      rules:
+        - alert: AIOpsKubernetesIntegrationTest
+          expr: vector(1)
+          for: 1m
+          labels:
+            severity: warning
+            namespace: logistics-dev
+            deployment: order-service
+            aiops: enabled
+          annotations:
+            summary: "AIOps Kubernetes integration test"
+            description: "Synthetic alert to verify automated RCA"

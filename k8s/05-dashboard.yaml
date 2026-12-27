@@ -1,0 +1,118 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aiops-dashboard
+  namespace: aiops
+spec:
+  replicas: 1
+
+  strategy:
+    type: Recreate
+
+  selector:
+    matchLabels:
+      app: aiops-dashboard
+
+  template:
+    metadata:
+      labels:
+        app: aiops-dashboard
+
+    spec:
+      serviceAccountName: aiops-dashboard
+      automountServiceAccountToken: true
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
+
+      containers:
+        - name: dashboard
+          image: logistics-aiops:1.0.0
+          imagePullPolicy: IfNotPresent
+
+          command:
+            - streamlit
+            - run
+            - aiops/dashboard/app.py
+            - --server.address=0.0.0.0
+            - --server.port=8501
+            - --server.headless=true
+
+          ports:
+            - name: http
+              containerPort: 8501
+
+          envFrom:
+            - configMapRef:
+                name: aiops-config
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+
+          resources:
+            requests:
+              cpu: 200m
+              memory: 256Mi
+            limits:
+              cpu: "1"
+              memory: 2Gi
+
+          startupProbe:
+            httpGet:
+              path: /_stcore/health
+              port: http
+            periodSeconds: 5
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: http
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /_stcore/health
+              port: http
+            periodSeconds: 30
+            failureThreshold: 3
+
+          volumeMounts:
+            - name: data
+              mountPath: /app/aiops/data
+
+            - name: reports
+              mountPath: /app/aiops/reports
+
+            - name: kubeconfig
+              mountPath: /etc/aiops
+              readOnly: true
+
+            - name: mcp-config
+              mountPath: /app/aiops/config
+              readOnly: true
+
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: aiops-data
+
+        - name: reports
+          persistentVolumeClaim:
+            claimName: aiops-reports
+
+        - name: kubeconfig
+          configMap:
+            name: aiops-kubeconfig
+
+        - name: mcp-config
+          configMap:
+            name: aiops-mcp-config

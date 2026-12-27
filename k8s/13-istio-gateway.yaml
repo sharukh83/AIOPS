@@ -1,0 +1,33 @@
+apiVersion: networking.istio.io/v1
+kind: Gateway
+metadata:
+  name: aiops-gateway
+  namespace: istio-system
+spec:
+  selector:
+    istio: ingressgateway
+
+  servers:
+    - port:
+        number: 80
+        name: aiops-http
+        protocol: HTTP
+
+      hosts:
+        - aiops.logistics.local
+
+      tls:
+        httpsRedirect: true
+
+    - port:
+        number: 443
+        name: aiops-https
+        protocol: HTTPS
+
+      hosts:
+        - aiops.logistics.local
+
+      tls:
+        mode: SIMPLE
+        credentialName: aiops-tls
+        minProtocolVersion: TLSV1_2

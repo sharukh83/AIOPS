@@ -1,0 +1,31 @@
+apiVersion: networking.istio.io/v1
+kind: VirtualService
+metadata:
+  name: aiops-dashboard
+  namespace: aiops
+spec:
+  hosts:
+    - aiops.logistics.local
+
+  gateways:
+    - istio-system/aiops-gateway
+
+  http:
+    - name: aiops-dashboard-route
+
+      match:
+        - uri:
+            prefix: /
+
+      route:
+        - destination:
+            host: aiops-dashboard.aiops.svc.cluster.local
+            port:
+              number: 8501
+
+      headers:
+        response:
+          set:
+            X-Content-Type-Options: nosniff
+            X-Frame-Options: DENY
+            Referrer-Policy: strict-origin-when-cross-origin

@@ -1,0 +1,50 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aiops-config
+  namespace: aiops
+data:
+  RADAR_MCP_URL: "http://radar.radar.svc.cluster.local:9280/mcp-readonly"
+
+  PROMETHEUS_URL: "http://monitoring-kube-prometheus-prometheus.monitoring.svc.cluster.local:9090"
+
+  LOKI_URL: "http://loki-gateway.logging.svc.cluster.local:80"
+
+  JAEGER_URL: "http://jaeger.tracing.svc.cluster.local:16686"
+
+  OLLAMA_URL: "http://host.docker.internal:11434"
+
+  OLLAMA_MODEL: "qwen2.5:3b"
+
+  K8S_NAMESPACE: "logistics-dev"
+
+  KUBECONFIG: "/etc/aiops/kubeconfig"
+
+  NO_PROXY: "localhost,127.0.0.1,.svc,.svc.cluster.local,kubernetes.default.svc,host.docker.internal"
+
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aiops-kubeconfig
+  namespace: aiops
+data:
+  kubeconfig: |
+    apiVersion: v1
+    kind: Config
+    clusters:
+      - name: kind-enterprise-k8s
+        cluster:
+          server: https://kubernetes.default.svc
+          certificate-authority: /var/run/secrets/kubernetes.io/serviceaccount/ca.crt
+    users:
+      - name: aiops-dashboard
+        user:
+          tokenFile: /var/run/secrets/kubernetes.io/serviceaccount/token
+    contexts:
+      - name: kind-enterprise-k8s
+        context:
+          cluster: kind-enterprise-k8s
+          user: aiops-dashboard
+          namespace: logistics-dev
+    current-context: kind-enterprise-k8s

@@ -1,0 +1,40 @@
+name: istio-ingressgateway
+
+replicaCount: 1
+
+labels:
+  app: istio-ingressgateway
+  istio: ingressgateway
+
+autoscaling:
+  enabled: false
+
+service:
+  type: NodePort
+
+  externalTrafficPolicy: Cluster
+
+  ports:
+    - name: status-port
+      port: 15021
+      targetPort: 15021
+      protocol: TCP
+
+    - name: http2
+      port: 80
+      targetPort: 80
+      protocol: TCP
+
+    - name: https
+      port: 443
+      targetPort: 443
+      protocol: TCP
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+
+  limits:
+    cpu: "1"
+    memory: 512Mi

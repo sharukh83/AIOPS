@@ -1,0 +1,22 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: aiops-test-alert
+  namespace: monitoring
+  labels:
+    release: monitoring
+spec:
+  groups:
+    - name: aiops-test
+      rules:
+        - alert: AIOpsInvestigationTest
+          expr: vector(1)
+          for: 1m
+          labels:
+            severity: warning
+            namespace: logistics-dev
+            deployment: order-service
+            aiops: enabled
+          annotations:
+            summary: "AIOps automated investigation test"
+            description: "Synthetic alert for testing AI integration"

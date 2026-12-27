@@ -1,0 +1,20 @@
+spec:
+  template:
+    spec:
+      containers:
+        - name: dashboard
+          env:
+            - name: STREAMLIT_BROWSER_SERVER_ADDRESS
+              value: "aiops.logistics.local"
+
+            - name: STREAMLIT_BROWSER_SERVER_PORT
+              value: "443"
+
+            - name: STREAMLIT_SERVER_ENABLE_CORS
+              value: "true"
+
+            - name: STREAMLIT_SERVER_ENABLE_XSRF_PROTECTION
+              value: "true"
+
+            - name: STREAMLIT_BROWSER_GATHER_USAGE_STATS
+              value: "false"
